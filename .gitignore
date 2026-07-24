@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+vendor/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Build artifacts (keep .min.js for distribution)
+# node_modules handled above
+
+# PrestaShop installation (don't track the full PS install)
+PrestaShop/
+
+# Extras
+_extras/
+
+# Logs
+*.log
