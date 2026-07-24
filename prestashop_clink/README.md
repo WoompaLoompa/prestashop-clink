@@ -1,43 +1,41 @@
-# PrestaShop CLINK Payment Module
+# Bitcoin Lightning (via CLINK) — PrestaShop Module
 
-Accept **Bitcoin Lightning** payments on your PrestaShop store via the **[CLINK protocol](https://clinkme.dev)**. Customers pay with [ShockWallet](https://shockwallet.app), [ZEUS](https://zeusln.com), [Amethyst](https://amethyst.social), or any CLINK-compatible Lightning wallet. All communication is private and anonymous via Nostr relays.
+A PrestaShop payment module that enables merchants to accept **Bitcoin Lightning** payments via the [CLINK protocol](https://clinkme.dev).
 
-## How It Works
+## Overview
 
-1. **Merchant** generates a CLINK Offer string (`noffer1...`) from their CLINK-compatible Lightning node
-2. **Customer** selects "Bitcoin Lightning (via CLINK)" at checkout
-3. The module requests a BOLT11 Lightning invoice from the merchant's node via Nostr
-4. Customer scans the QR code and pays with any Lightning wallet
-5. Payment is confirmed via CLINK protocol — order is marked complete
+This module integrates with your CLINK-compatible Lightning wallet (ShockWallet, ZEUS, Lightning.Pub, Amethyst) to accept private, anonymous Lightning payments at checkout — no custodial third party required.
 
-## Requirements
+Customers scan a QR code and pay with any Lightning wallet. Payment is confirmed via Nostr relay communication (CLINK protocol).
 
-- PrestaShop 1.7+ / 8.x / 9.x
-- PHP 7.4+
-- A CLINK-compatible Lightning wallet/node (ShockWallet, Lightning.Pub, ZEUS, Amethyst)
+## Features
+
+- **No custody** — payments go directly to your Lightning wallet
+- **No KYC** — anonymous, private payments
+- **Global** — works with any CLINK-compatible wallet
+- **Configurable display** — sats, BTC, or BIP-177 format
+- **Live exchange rates** — CoinGecko API with optional fixed-rate fallback
+- **Subscription support** — recurring payments via CLINK Debits
 
 ## Installation
 
-1. Download or clone this repository into your PrestaShop `modules/` directory as `prestashop_clink/`
-2. Install dependencies: `cd prestashop_clink && npm install && npm run build`
-3. Go to **Modules > Module Manager** in your back office
-4. Search for "CLINK" and click **Install**
-5. Go to **Modules > Module Manager > CLINK > Configure** to enter your offer string
+1. Copy `prestashop_clink/` folder to your PrestaShop `modules/` directory
+2. Run `npm install && npm run build` inside the module folder
+3. Go to **Modules > Module Manager** and install "Bitcoin Lightning (via CLINK)"
+4. Configure your CLINK offer string (`noffer1...`)
 
 ## Configuration
-
-Navigate to **Modules > Module Manager > Bitcoin Lightning (via CLINK) > Configure**.
 
 | Setting | Description |
 |---------|-------------|
 | **Enable/Disable** | Turn the gateway on/off |
-| **CLINK Offer String** | Your `noffer1...` string from ShockWallet / Lightning.Pub |
-| **Title** | Payment method title shown at checkout |
-| **Description** | Payment method description shown at checkout |
-| **Display Amount As** | How prices appear: sats, BTC, or ₿ (bip-0177) |
-| **Fixed BTC Rate** | Optional — set a fixed BTC price instead of live CoinGecko rate |
-| **Invoice Timeout** | Seconds before the Lightning invoice expires (default: 600) |
-| **Poll Interval** | Milliseconds between payment status checks (default: 5000) |
+| **CLINK Offer String** | Your `noffer1...` string |
+| **Title** | Payment method title at checkout |
+| **Description** | Description shown to customers |
+| **Display Amount As** | `sats`, `BTC`, or `₿` (BIP-177) |
+| **Fixed BTC Rate** | Optional fixed price (bypasses CoinGecko) |
+| **Invoice Timeout** | Invoice expiry in seconds (default: 600) |
+| **Poll Interval** | Payment check interval in ms (default: 5000) |
 
 ## Generating a `noffer`
 
@@ -45,25 +43,12 @@ Navigate to **Modules > Module Manager > Bitcoin Lightning (via CLINK) > Configu
 1. Open ShockWallet
 2. Go to **Receive > CLINK Offer**
 3. Copy the `noffer1...` string
-4. Paste into the module settings
+4. Paste into module settings
 
 ### Lightning.Pub (self-hosted)
 1. Log into your Lightning.Pub dashboard
 2. Navigate to **Offers**
 3. Copy the generated `noffer1...` string
-
-## Development
-
-```bash
-# Install JS dependencies
-npm install
-
-# Build JS bundle
-npm run build
-
-# Watch for changes
-npm run watch
-```
 
 ## Architecture
 
@@ -88,6 +73,61 @@ Checkout Flow:
      |                          |-- Order complete ------->|                    |
 ```
 
+### Subscriptions (CLINK Debits)
+
+When a customer purchases a recurring product, they can optionally save their **CLINK Debit** (`ndebit1...`) for automatic renewals. The module:
+
+1. Detects subscription products (`is_recurring = true`)
+2. Prompts customer to save ndebit after first payment
+3. Stores ndebit securely in database (`clink_subscription` table)
+4. Processes renewals via server-side CLINK Debit requests
+
+## File Structure
+
+```
+prestashop_clink/
+├── prestashop_clink.php          # Main module class
+├── config.xml                    # PrestaShop module metadata
+├── classes/
+│   ├── PrestaShopCLINKHelper.php # BTC price, noffer validation, formatting
+│   └── ClinkSubscription.php     # Subscription ORM
+├── controllers/
+│   └── front/
+│       ├── PaymentController.php       # Order creation
+│       ├── ValidationController.php    # AJAX payment polling
+│       ├── ConfirmationController.php  # AJAX completion + redirect
+│       └── NdebitController.php        # Subscription management
+├── views/
+│   ├── templates/front/
+│   │   ├── payment_form.tpl       # Checkout payment option
+│   │   └── confirmation.tpl       # QR code + payment UI
+│   ├── css/
+│   │   └── clink-checkout.css     # Checkout styles
+│   └── img/
+│       └── lightning-icon.svg     # Payment method icon
+├── assets/
+│   └── js/
+│       ├── clink-checkout.js      # CLINK SDK integration
+│       └── clink-checkout.min.js  # Built bundle
+├── translations/
+│   └── en.php                     # English strings
+├── build.mjs                      # esbuild config
+├── package.json                   # JS dependencies
+├── LICENSE.md                     # AFL-3.0
+├── CONTRIBUTORS.md                # Contributors
+└── README.md                      # This file
+```
+
+## Technical Details
+
+- **JS Bundle**: Built with esbuild, includes `@shocknet/clink-sdk` + `qrcode-generator`
+- **BTC Rates**: CoinGecko API with 5-minute cache via PrestaShop `Cache::store()`
+- **Order Metadata**: CLINK data stored in `order->note` as JSON
+- **Nostr Communication**: Handled client-side via CLINK SDK (browser → relay → node)
+- **PrestaShop Compatibility**: 1.7+ / 8.x / 9.x (`ps_versions_compliancy`)
+
 ## License
 
-Academic Free License 3.0 (AFL-3.0). See [LICENSE.md](LICENSE.md).
+Academic Free License 3.0 (AFL-3.0) — see [LICENSE.md](LICENSE.md)
+
+Compatible with PrestaShop's Open Software License (OSL 3.0)
