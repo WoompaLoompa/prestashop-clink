@@ -143,3 +143,61 @@
   font-size: 14px;
   margin-bottom: 16px;
 }
+
+/* NDebit Subscription Section */
+.clink-ndebit-section {
+  text-align: left;
+  margin-top: 24px;
+  padding: 20px;
+  background: #f8f9fa;
+  border-radius: 12px;
+}
+
+.clink-ndebit-section h4 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.clink-ndebit-desc {
+  color: #666;
+  font-size: 13px;
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+
+.clink-ndebit-input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+}
+
+.clink-ndebit-input:focus {
+  outline: none;
+  border-color: #f7931a;
+  box-shadow: 0 0 0 2px rgba(247, 147, 26, 0.2);
+}
+
+.clink-ndebit-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.clink-ndebit-saved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #27ae60;
+  font-weight: 500;
+  padding: 8px 0;
+}
+
+.clink-ndebit-saved-icon {
+  font-size: 18px;
+}

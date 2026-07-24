@@ -55,6 +55,13 @@ const I18N = {
   expired: 'Invoice expired. Please try again.',
   openInWallet: 'Open in Wallet',
   tryAgain: 'Try Again',
+  ndebitTitle: 'Setup Auto-Renewal',
+  ndebitDescription: 'This product supports auto-renewal. Enter your CLINK Debit string to enable automatic payments for future renewals.',
+  ndebitPlaceholder: 'ndebit1...',
+  ndebitSave: 'Save & Enable Auto-Renewal',
+  ndebitSkip: 'Not now',
+  ndebitSaved: 'Auto-renewal enabled! Future payments will be processed automatically.',
+  ndebitInvalid: 'Please enter a valid ndebit string starting with "ndebit1".',
 };
 
 class ClinkPaymentUI {
@@ -68,6 +75,8 @@ class ClinkPaymentUI {
     this.startTime = Date.now();
     this.timeout = parseInt(data.timeout, 10) * 1000 || 600000;
     this.currencyFormat = data.currencyDisplay || 'sats';
+    this.hasSubscription = data.hasSubscription === '1';
+    this.ndebitUrl = data.ndebitUrl || '';
     this.render();
   }
 
@@ -271,13 +280,95 @@ class ClinkPaymentUI {
       this.pollTimer = null;
     }
 
-    this.markPaid().then((json) => {
-      if (json.success && json.redirect) {
-        window.location.href = json.redirect;
+    if (this.hasSubscription && this.ndebitUrl) {
+      this.markPaid().then(() => this.showNdebitSetup());
+    } else {
+      this.markPaid().then((json) => {
+        if (json.success && json.redirect) {
+          window.location.href = json.redirect;
+        } else {
+          window.location.reload();
+        }
+      });
+    }
+  }
+
+  showNdebitSetup() {
+    this.container.innerHTML = '';
+    this.container.appendChild(
+      el('div', { className: 'clink-container' }, [
+        el('div', { className: 'clink-header' }, [
+          el('div', { className: 'clink-bolt-icon', style: 'color: #27ae60' }, ['\u2713']),
+          el('h3', { textContent: I18N.paymentConfirmed }),
+        ]),
+        el('div', { className: 'clink-ndebit-section' }, [
+          el('h4', { textContent: I18N.ndebitTitle }),
+          el('p', { className: 'clink-ndebit-desc', textContent: I18N.ndebitDescription }),
+          el('input', {
+            type: 'text',
+            className: 'clink-ndebit-input',
+            placeholder: I18N.ndebitPlaceholder,
+            id: 'clink-ndebit-input',
+          }),
+          el('div', { className: 'clink-ndebit-actions' }, [
+            el('button', {
+              className: 'clink-btn clink-btn-primary',
+              textContent: I18N.ndebitSave,
+              onClick: () => this.saveNdebit(),
+            }),
+            el('button', {
+              className: 'clink-btn clink-btn-secondary',
+              textContent: I18N.ndebitSkip,
+              onClick: () => this.redirectAfterPayment(),
+            }),
+          ]),
+          el('div', { className: 'clink-ndebit-saved', id: 'clink-ndebit-saved', style: 'display:none' }, [
+            el('span', { className: 'clink-ndebit-saved-icon' }, ['\u2713']),
+            el('span', { textContent: I18N.ndebitSaved }),
+          ]),
+        ]),
+      ])
+    );
+  }
+
+  async saveNdebit() {
+    const ndebitInput = document.getElementById('clink-ndebit-input');
+    const ndebit = ndebitInput ? ndebitInput.value.trim() : '';
+
+    if (!ndebit || !ndebit.startsWith('ndebit1')) {
+      alert(I18N.ndebitInvalid);
+      return;
+    }
+
+    try {
+      const resp = await fetch(this.ndebitUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          action_type: 'save',
+          order_id: this.data.orderId,
+          ndebit: ndebit,
+        }),
+      });
+      const json = await resp.json();
+      if (json.success) {
+        document.getElementById('clink-ndebit-saved').style.display = 'flex';
+        const input = document.querySelector('.clink-ndebit-input');
+        const actions = document.querySelector('.clink-ndebit-actions');
+        if (input) input.style.display = 'none';
+        if (actions) actions.style.display = 'none';
+        setTimeout(() => this.redirectAfterPayment(), 2000);
       } else {
-        window.location.reload();
+        alert(json.error || 'Failed to save auto-renewal settings.');
       }
-    });
+    } catch (err) {
+      console.error('Ndebit save error:', err);
+      alert('Error saving auto-renewal settings. Please try again.');
+    }
+  }
+
+  redirectAfterPayment() {
+    window.location.href = this.data.successUrl;
   }
 
   showError(message) {
@@ -329,6 +420,8 @@ document.addEventListener('DOMContentLoaded', () => {
     ajaxUrl: root.dataset.ajaxUrl,
     validationUrl: root.dataset.validationUrl,
     successUrl: root.dataset.successUrl,
+    hasSubscription: root.dataset.hasSubscription,
+    ndebitUrl: root.dataset.ndebitUrl,
   };
 
   if (!data.noffer || !data.amountSats) {

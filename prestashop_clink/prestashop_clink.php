@@ -14,6 +14,7 @@ if (!defined('_PS_VERSION_')) {
 }
 
 require_once dirname(__FILE__) . '/classes/PrestaShopCLINKHelper.php';
+require_once dirname(__FILE__) . '/classes/ClinkSubscription.php';
 
 class Prestashop_Clink extends PaymentModule
 {
@@ -76,11 +77,50 @@ class Prestashop_Clink extends PaymentModule
             }
         }
 
+        // Create subscription table
+        if (!$this->installDb()) {
+            return false;
+        }
+
         return true;
+    }
+
+    /**
+     * Install database tables for CLINK subscriptions.
+     */
+    private function installDb()
+    {
+        $sql = 'CREATE TABLE IF NOT EXISTS `' . _DB_PREFIX_ . 'clink_subscription` (
+            `id_clink_subscription` INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+            `id_order` INT(11) UNSIGNED NOT NULL,
+            `id_customer` INT(11) UNSIGNED NOT NULL,
+            `id_product` INT(11) UNSIGNED NOT NULL,
+            `ndebit` VARCHAR(512) NOT NULL,
+            `amount_sats` INT(11) UNSIGNED NOT NULL DEFAULT 0,
+            `amount_fiat` DECIMAL(20,6) NOT NULL DEFAULT 0,
+            `currency` VARCHAR(3) NOT NULL,
+            `interval_type` VARCHAR(20) NOT NULL DEFAULT \'month\',
+            `interval_count` INT(11) UNSIGNED NOT NULL DEFAULT 1,
+            `next_billing_date` DATETIME NOT NULL,
+            `last_billing_date` DATETIME DEFAULT NULL,
+            `status` TINYINT(1) NOT NULL DEFAULT 1,
+            `date_add` DATETIME NOT NULL,
+            `date_upd` DATETIME NOT NULL,
+            PRIMARY KEY (`id_clink_subscription`),
+            KEY `id_order` (`id_order`),
+            KEY `id_customer` (`id_customer`),
+            KEY `next_billing_date` (`next_billing_date`),
+            KEY `status` (`status`)
+        ) ENGINE=' . _MYSQL_ENGINE_ . ' DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;';
+
+        return Db::getInstance()->execute($sql);
     }
 
     public function uninstall()
     {
+        // Drop subscription table
+        Db::getInstance()->execute('DROP TABLE IF EXISTS `' . _DB_PREFIX_ . 'clink_subscription`');
+
         foreach (self::CONFIG_KEYS as $key) {
             Configuration::deleteByName($key);
         }

@@ -14,6 +14,7 @@ if (!defined('_PS_VERSION_')) {
 }
 
 require_once dirname(__FILE__) . '/../../classes/PrestaShopCLINKHelper.php';
+require_once dirname(__FILE__) . '/../../classes/ClinkSubscription.php';
 
 class Prestashop_ClinkPaymentModuleFrontController extends ModuleFrontController
 {
@@ -92,9 +93,8 @@ class Prestashop_ClinkPaymentModuleFrontController extends ModuleFrontController
             $order->update();
         }
 
-        // Store in custom data via order_history (order note approach)
-        // We use the order->note field for simplicity, or we can use a dedicated table
-        // For now, store via configuration + order reference for retrieval
+        // Check if order has subscription products
+        $hasSubscription = ClinkSubscription::orderHasSubscriptions($orderId);
 
         $this->context->smarty->assign([
             'clink_order_id' => $orderId,
@@ -109,6 +109,7 @@ class Prestashop_ClinkPaymentModuleFrontController extends ModuleFrontController
             'clink_timeout' => (int) Configuration::get('CLINK_INVOICE_TIMEOUT'),
             'clink_poll_interval' => (int) Configuration::get('CLINK_POLL_INTERVAL'),
             'clink_currency_display' => Configuration::get('CLINK_CURRENCY_DISPLAY'),
+            'clink_has_subscription' => $hasSubscription ? '1' : '0',
             'clink_ajax_url' => $this->context->link->getModuleLink(
                 $this->module->name,
                 'confirmation',
@@ -118,6 +119,12 @@ class Prestashop_ClinkPaymentModuleFrontController extends ModuleFrontController
             'clink_validation_url' => $this->context->link->getModuleLink(
                 $this->module->name,
                 'validation',
+                [],
+                true
+            ),
+            'clink_ndebit_url' => $this->context->link->getModuleLink(
+                $this->module->name,
+                'nde-bit',
                 [],
                 true
             ),
